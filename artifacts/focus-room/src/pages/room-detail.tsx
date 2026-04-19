@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useRoute, useLocation } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getRoom, updateTimer, joinRoom, TimerUpdateRequestAction } from "@workspace/api-client-react";
+import { getRoom, updateTimer, joinRoom, TimerUpdateRequestAction, useUpdateMeetLink, useLeaveRoom, useDeleteRoom } from "@workspace/api-client-react";
 import { useAuthApi } from "@/hooks/use-auth-api";
 import { useRoomSocket } from "@/hooks/use-socket";
 import { useThemeStore, AMBIENT_THEMES } from "@/hooks/use-theme";
@@ -27,63 +27,52 @@ export default function RoomDetail() {
   const [meetLinkInput, setMeetLinkInput] = useState("");
   const prevPhaseRef = useRef<string | null>(null);
   const prevIsRunningRef = useRef<boolean>(false);
+  const autoStartedTimerRef = useRef<boolean>(false);
+  const chatEndRef = useRef<HTMLDivElement>(null);
+  const [chatInput, setChatInput] = useState("");
   const { ambientTheme, setAmbientTheme } = useThemeStore();
 
   const { data: initialRoom, isLoading, isError } = useQuery({
     queryKey: ["/api/rooms", roomId],
-    queryFn: () => getRoom(roomId, { headers: authHeaders }),
+    queryFn: () => getRoom(roomId, { headers: authHeaders as Record<string, string> }),
     retry: false,
   });
 
   const joinMutation = useMutation({
-    mutationFn: () => joinRoom(roomId, {}, { headers: authHeaders }),
+    mutationFn: () => joinRoom(roomId, {}, { headers: authHeaders as Record<string, string> }),
   });
 
-  const leaveMutation = useMutation({
-    mutationFn: async () => {
-      const res = await fetch(`${import.meta.env.BASE_URL}api/rooms/${roomId}/leave`, {
-        method: "POST",
-        headers: authHeaders,
-      });
-      if (!res.ok) throw new Error("Failed to leave room");
+  const updateMeetLinkMutation = useUpdateMeetLink({
+    mutation: {
+      onSuccess: () => {
+        setEditingMeetLink(false);
+        queryClient.invalidateQueries({ queryKey: ["/api/rooms", roomId] });
+      },
     },
-    onSuccess: () => {
-      localStorage.removeItem("focus_last_room_id");
-      localStorage.removeItem("focus_last_room_name");
-      setLocation("/rooms");
-    },
+    request: { headers: authHeaders as Record<string, string> }
   });
 
-  const deleteRoomMutation = useMutation({
-    mutationFn: async () => {
-      const res = await fetch(`${import.meta.env.BASE_URL}api/rooms/${roomId}`, {
-        method: "DELETE",
-        headers: authHeaders,
-      });
-      if (!res.ok) throw new Error("Failed to end room");
+  const leaveMutation = useLeaveRoom({
+    mutation: {
+      onSuccess: () => {
+        localStorage.removeItem("focus_last_room_id");
+        localStorage.removeItem("focus_last_room_name");
+        setLocation("/rooms");
+      },
     },
-    onSuccess: () => {
-      localStorage.removeItem("focus_last_room_id");
-      localStorage.removeItem("focus_last_room_name");
-      queryClient.invalidateQueries({ queryKey: ["/api/rooms"] });
-      setLocation("/rooms");
-    },
+    request: { headers: authHeaders as Record<string, string> }
   });
 
-  const updateMeetLinkMutation = useMutation({
-    mutationFn: async (link: string) => {
-      const res = await fetch(`${import.meta.env.BASE_URL}api/rooms/${roomId}/meet-link`, {
-        method: "PATCH",
-        headers: { ...authHeaders, "Content-Type": "application/json" },
-        body: JSON.stringify({ meetLink: link || null }),
-      });
-      if (!res.ok) throw new Error("Failed to update meet link");
-      return res.json();
+  const deleteRoomMutation = useDeleteRoom({
+    mutation: {
+      onSuccess: () => {
+        localStorage.removeItem("focus_last_room_id");
+        localStorage.removeItem("focus_last_room_name");
+        queryClient.invalidateQueries({ queryKey: ["/api/rooms"] });
+        setLocation("/rooms");
+      },
     },
-    onSuccess: () => {
-      setEditingMeetLink(false);
-      queryClient.invalidateQueries({ queryKey: ["/api/rooms", roomId] });
-    },
+    request: { headers: authHeaders as Record<string, string> }
   });
 
   useEffect(() => {
@@ -97,12 +86,14 @@ export default function RoomDetail() {
     }
   }, [initialRoom, user?.id]);
 
-  const { isConnected, roomState, timerState, reactions, meetLink: socketMeetLink, sendReaction } = useRoomSocket(roomId);
+  const { isConnected, roomState, timerState, reactions, meetLink: socketMeetLink, messages, sendMessage, sendReaction } = useRoomSocket(roomId);
 
   const activeRoom = roomState || initialRoom;
   const activeTimer = timerState || initialRoom?.timerState;
   const isHost = activeRoom?.hostId === user?.id;
-  const activeMeetLink = socketMeetLink !== null ? socketMeetLink : (initialRoom as any)?.meetLink;
+  
+  // Link Persistence: Ensure we use the most recent link from either the socket or the fetched room
+  const activeMeetLink = socketMeetLink !== undefined ? socketMeetLink : (activeRoom as any)?.meetLink || (initialRoom as any)?.meetLink;
 
   const [localTimeRemaining, setLocalTimeRemaining] = useState(activeTimer?.timeRemaining || 0);
 
@@ -111,15 +102,51 @@ export default function RoomDetail() {
   }, [activeTimer?.timeRemaining, activeTimer?.phase]);
 
   useEffect(() => {
+    let interval: ReturnType<typeof setInterval>;
     if (activeTimer?.isRunning) {
-      const interval = setInterval(() => {
-        setLocalTimeRemaining((prev) => Math.max(0, prev - 1));
+      interval = setInterval(() => {
+        setLocalTimeRemaining((prev: number) => Math.max(0, prev - 1));
       }, 1000);
-      return () => clearInterval(interval);
     }
+    return () => {
+      if (interval) clearInterval(interval);
+    };
   }, [activeTimer?.isRunning]);
 
+  useEffect(() => {
+    if (activeTimer && activeTimer.phase === "idle" && !activeTimer.isRunning && isHost && !autoStartedTimerRef.current) {
+      // Auto-start for the host when joining an idle room
+      autoStartedTimerRef.current = true;
+      updateTimer(roomId, { action: TimerUpdateRequestAction.start }, { headers: authHeaders as Record<string, string> })
+        .catch(console.error);
+    }
+  }, [activeTimer, isHost]);
+
+  // Auto-theme based on room name
+  useEffect(() => {
+    if (activeRoom?.name && ambientTheme === "none") {
+      const name = activeRoom.name.toLowerCase();
+      if (name.includes("library") || name.includes("study") || name.includes("books")) {
+        setAmbientTheme("library");
+      } else if (name.includes("rain") || name.includes("storm") || name.includes("lofi")) {
+        setAmbientTheme("rain");
+      } else if (name.includes("night") || name.includes("dark") || name.includes("moon")) {
+        setAmbientTheme("night");
+      } else if (name.includes("coffee") || name.includes("cafe") || name.includes("cup")) {
+        setAmbientTheme("coffee");
+      } else if (name.includes("home") || name.includes("house") || name.includes("cozy")) {
+        setAmbientTheme("home");
+      }
+    }
+  }, [activeRoom?.name]);
+
   // Smart Notifications on phase change
+  useEffect(() => {
+    if (messages.length > 0) {
+      chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [messages]);
+
   useEffect(() => {
     if (!activeTimer) return;
     requestNotificationPermission();
@@ -163,7 +190,7 @@ export default function RoomDetail() {
   }, []);
 
   const timerActionMutation = useMutation({
-    mutationFn: (action: TimerUpdateRequestAction) => updateTimer(roomId, { action }, { headers: authHeaders }),
+    mutationFn: (action: TimerUpdateRequestAction) => updateTimer(roomId, { action }, { headers: authHeaders as Record<string, string> }),
   });
 
   if (isLoading) return (
@@ -231,7 +258,7 @@ export default function RoomDetail() {
             ) : (
               <div className="flex items-center gap-2 bg-destructive/10 border border-destructive/30 px-3 py-1.5 rounded-xl">
                 <span className="text-xs text-destructive font-medium">End for everyone?</span>
-                <button onClick={() => deleteRoomMutation.mutate()} className="text-destructive hover:opacity-70">
+                <button onClick={() => deleteRoomMutation.mutate({ roomId })} className="text-destructive hover:opacity-70">
                   <Check size={16} />
                 </button>
                 <button onClick={() => setShowEndConfirm(false)} className="text-muted-foreground hover:opacity-70">
@@ -252,7 +279,7 @@ export default function RoomDetail() {
             ) : (
               <div className="flex items-center gap-2 bg-destructive/10 border border-destructive/30 px-3 py-1.5 rounded-xl">
                 <span className="text-xs text-destructive font-medium">Leave room?</span>
-                <button onClick={() => leaveMutation.mutate()} className="text-destructive hover:opacity-70">
+                <button onClick={() => leaveMutation.mutate({ roomId })} className="text-destructive hover:opacity-70">
                   <Check size={16} />
                 </button>
                 <button onClick={() => setShowLeaveConfirm(false)} className="text-muted-foreground hover:opacity-70">
@@ -289,7 +316,7 @@ export default function RoomDetail() {
               </div>
               <Button
                 size="sm"
-                onClick={() => updateMeetLinkMutation.mutate(meetLinkInput)}
+                onClick={() => updateMeetLinkMutation.mutate({ roomId, data: { meetLink: meetLinkInput } })}
                 disabled={updateMeetLinkMutation.isPending}
                 className="bg-[#34A853] hover:bg-[#34A853]/90 text-white"
               >
@@ -319,8 +346,8 @@ export default function RoomDetail() {
                 <Video size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#34A853]" />
                 <Input value={meetLinkInput} onChange={(e) => setMeetLinkInput(e.target.value)} className="pl-9 text-sm" autoFocus />
               </div>
-              <Button size="sm" onClick={() => updateMeetLinkMutation.mutate(meetLinkInput)} disabled={updateMeetLinkMutation.isPending} className="bg-[#34A853] hover:bg-[#34A853]/90 text-white">Save</Button>
-              <Button size="sm" variant="ghost" onClick={() => updateMeetLinkMutation.mutate("")} className="text-destructive hover:text-destructive">Remove</Button>
+              <Button size="sm" onClick={() => updateMeetLinkMutation.mutate({ roomId, data: { meetLink: meetLinkInput } })} disabled={updateMeetLinkMutation.isPending} className="bg-[#34A853] hover:bg-[#34A853]/90 text-white">Save</Button>
+              <Button size="sm" variant="ghost" onClick={() => updateMeetLinkMutation.mutate({ roomId, data: { meetLink: "" } })} className="text-destructive hover:text-destructive">Remove</Button>
               <Button size="sm" variant="ghost" onClick={() => setEditingMeetLink(false)}>Cancel</Button>
             </div>
           )}
@@ -486,53 +513,65 @@ export default function RoomDetail() {
             )}
           </div>
 
-          {/* Emoji Reactions Bar */}
-          <div className={cn("flex items-center gap-1.5 mt-6 flex-wrap justify-center transition-opacity duration-500", isFocusMode ? "opacity-10 hover:opacity-100" : "opacity-100")}>
-            {REACTIONS.map((emoji) => (
-              <motion.button
-                key={emoji}
-                whileHover={{ scale: 1.35, y: -5 }}
-                whileTap={{ scale: 0.85 }}
-                onClick={() => sendReaction(emoji)}
-                className="w-10 h-10 flex items-center justify-center rounded-xl bg-secondary/50 hover:bg-secondary text-xl transition-colors"
-              >
-                {emoji}
-              </motion.button>
-            ))}
-          </div>
         </div>
 
-        {/* Right Sidebar - Reactions Feed */}
-        <Card className="hidden lg:flex w-56 flex-col dim-in-focus overflow-hidden shrink-0">
-          <div className="p-4 border-b border-border/50 bg-card/50">
-            <h3 className="font-bold text-white text-sm">Live Reactions</h3>
-            <p className="text-xs text-muted-foreground mt-0.5">Cheer your study buddies</p>
+        {/* Right Sidebar - Chat & Reactions */}
+        <Card className="hidden lg:flex w-64 flex-col dim-in-focus overflow-hidden shrink-0 bg-card/60 backdrop-blur-md">
+          <div className="p-3 border-b border-border/50">
+            <h3 className="font-bold text-white text-sm">Chat & Reactions</h3>
+            <div className="flex items-center gap-1 mt-3 flex-wrap">
+              {REACTIONS.map((emoji) => (
+                <motion.button
+                  key={emoji}
+                  whileHover={{ scale: 1.2, y: -2 }}
+                  whileTap={{ scale: 0.9 }}
+                  onClick={() => sendReaction(emoji)}
+                  className="w-7 h-7 flex items-center justify-center rounded-lg bg-secondary hover:bg-primary/20 hover:text-primary transition-colors text-[14px]"
+                >
+                  {emoji}
+                </motion.button>
+              ))}
+            </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-3 space-y-2">
-            <AnimatePresence>
-              {reactions.slice().reverse().map((r) => (
-                <motion.div
-                  key={r.id}
-                  initial={{ opacity: 0, x: 20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -20 }}
-                  className="flex items-center gap-2.5 bg-secondary/30 px-3 py-2 rounded-xl"
-                >
-                  <span className="text-xl">{r.emoji}</span>
-                  <div>
-                    <p className="text-xs font-medium text-white">{r.username}</p>
-                    <p className="text-[10px] text-muted-foreground">reacted</p>
-                  </div>
-                </motion.div>
-              ))}
-            </AnimatePresence>
-            {reactions.length === 0 && (
-              <div className="flex flex-col items-center justify-center text-muted-foreground text-xs text-center gap-2 pt-8">
-                <span className="text-3xl">👋</span>
-                React below to hype up the room!
+          <div className="flex-1 overflow-y-auto p-3 space-y-3 flex flex-col">
+            {messages?.length === 0 ? (
+              <div className="flex-1 flex flex-col items-center justify-center text-muted-foreground text-xs text-center gap-2">
+                <span className="text-3xl opacity-50">👋</span>
+                No messages yet
               </div>
+            ) : (
+              messages?.map((m, i) => (
+                <div key={m.id || i} className="flex flex-col gap-0.5">
+                  <div className="flex items-baseline gap-2">
+                    <span className="text-[11px] font-bold text-white">{m.username}</span>
+                    <span className="text-[9px] text-muted-foreground">{new Date(m.timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
+                  </div>
+                  <p className="text-[13px] bg-secondary/50 text-foreground px-2.5 py-1.5 rounded-lg w-fit max-w-[95%] break-words">
+                    {m.content}
+                  </p>
+                </div>
+              ))
             )}
+            <div ref={chatEndRef} />
+          </div>
+
+          <div className="p-3 border-t border-border/50">
+            <form onSubmit={(e) => {
+              e.preventDefault();
+              if (chatInput.trim()) {
+                sendMessage(chatInput.trim());
+                setChatInput("");
+              }
+            }} className="flex gap-2">
+              <Input
+                value={chatInput}
+                onChange={(e) => setChatInput(e.target.value)}
+                placeholder="Send a message..."
+                className="h-8 text-[13px] bg-secondary/30 placeholder:text-muted-foreground border-transparent focus-visible:ring-1"
+              />
+              <Button type="submit" size="sm" className="h-8 px-3 bg-primary text-primary-foreground hover:bg-primary/90 text-[13px]">Send</Button>
+            </form>
           </div>
 
           {/* Ambient on this panel too */}
@@ -547,7 +586,7 @@ export default function RoomDetail() {
                   className={cn(
                     "w-7 h-7 rounded-lg text-sm flex items-center justify-center transition-all",
                     ambientTheme === t.id
-                      ? "bg-primary/20 border border-primary"
+                      ? "bg-primary/20 border border-primary scale-110"
                       : "hover:bg-secondary border border-transparent"
                   )}
                 >

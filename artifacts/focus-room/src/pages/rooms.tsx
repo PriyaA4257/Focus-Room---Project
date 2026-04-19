@@ -18,11 +18,11 @@ export default function Rooms() {
 
   const { data: rooms, isLoading } = useQuery({
     queryKey: ["/api/rooms", search],
-    queryFn: () => listRooms(search ? { search } : undefined, { headers: authHeaders }),
+    queryFn: () => listRooms(search ? { search } : undefined, { headers: authHeaders as Record<string, string> }),
   });
 
   const createMutation = useMutation({
-    mutationFn: (data: any) => createRoom(data, { headers: authHeaders }),
+    mutationFn: (data: any) => createRoom(data, { headers: authHeaders as Record<string, string> }),
     onSuccess: (room) => {
       queryClient.invalidateQueries({ queryKey: ["/api/rooms"] });
       setIsCreateOpen(false);

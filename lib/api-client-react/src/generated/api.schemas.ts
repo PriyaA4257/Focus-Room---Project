@@ -87,6 +87,7 @@ export interface Room {
   breakDuration: number;
   hostId: string;
   hostUsername: string;
+  meetLink?: string | null;
   timerState?: TimerState;
   createdAt: string;
 }
@@ -214,6 +215,14 @@ export interface LeaderboardEntry {
 export type ListRoomsParams = {
   search?: string;
   category?: string;
+};
+
+export type UpdateMeetLinkBody = {
+  meetLink?: string | null;
+};
+
+export type UpdateMeetLink200 = {
+  meetLink?: string | null;
 };
 
 export type ListSessionsParams = {

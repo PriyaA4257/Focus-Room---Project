@@ -123,19 +123,23 @@
    ============================ */
 
 /* Library */
+[data-ambient="library"] body {
+  background-image: url('https://images.unsplash.com/photo-1507842217343-583bb7270b66?q=80&w=2000&auto=format&fit=crop');
+  background-size: cover;
+  background-position: center;
+  background-attachment: fixed;
+}
 [data-ambient="library"] body::before {
   content: '';
   position: fixed;
   inset: 0;
   pointer-events: none;
-  z-index: 0;
-  background:
-    radial-gradient(ellipse at 20% 80%, rgba(180, 120, 60, 0.12) 0%, transparent 50%),
-    radial-gradient(ellipse at 80% 20%, rgba(140, 90, 40, 0.08) 0%, transparent 40%);
+  z-index: -1;
+  background: rgba(20, 15, 10, 0.85);
+  backdrop-filter: blur(8px);
 }
-
 [data-ambient="library"] :root {
-  --background: 25 30% 8%;
+  --background: transparent;
   --card: 25 25% 12%;
   --border: 25 20% 20%;
   --secondary: 25 20% 20%;
@@ -143,25 +147,28 @@
 }
 
 /* Rain */
+[data-ambient="rain"] body {
+  background-image: url('https://images.unsplash.com/photo-1515694346937-94d85e41e6f0?q=80&w=2000&auto=format&fit=crop');
+  background-size: cover;
+  background-position: center;
+  background-attachment: fixed;
+}
 [data-ambient="rain"] body::before {
   content: '';
   position: fixed;
   inset: 0;
   pointer-events: none;
-  z-index: 0;
-  background:
-    radial-gradient(ellipse at 50% 0%, rgba(80, 140, 220, 0.12) 0%, transparent 60%),
-    radial-gradient(ellipse at 30% 100%, rgba(60, 110, 200, 0.08) 0%, transparent 40%);
+  z-index: -1;
+  background: rgba(10, 15, 25, 0.80);
+  backdrop-filter: blur(4px);
   animation: rain-pulse 6s ease-in-out infinite alternate;
 }
-
 @keyframes rain-pulse {
-  from { opacity: 0.7; }
-  to { opacity: 1; }
+  from { background: rgba(10, 15, 25, 0.80); }
+  to { background: rgba(15, 25, 40, 0.85); }
 }
-
 [data-ambient="rain"] :root {
-  --background: 210 40% 7%;
+  --background: transparent;
   --card: 210 35% 11%;
   --border: 210 25% 18%;
   --secondary: 210 25% 18%;
@@ -170,19 +177,23 @@
 }
 
 /* Night Desk */
+[data-ambient="night"] body {
+  background-image: url('https://images.unsplash.com/photo-1534447677768-be436bb09401?q=80&w=2000&auto=format&fit=crop');
+  background-size: cover;
+  background-position: center;
+  background-attachment: fixed;
+}
 [data-ambient="night"] body::before {
   content: '';
   position: fixed;
   inset: 0;
   pointer-events: none;
-  z-index: 0;
-  background:
-    radial-gradient(ellipse at 70% 60%, rgba(255, 180, 50, 0.08) 0%, transparent 40%),
-    radial-gradient(ellipse at 30% 40%, rgba(100, 60, 180, 0.08) 0%, transparent 30%);
+  z-index: -1;
+  background: rgba(5, 5, 10, 0.90);
+  backdrop-filter: blur(12px);
 }
-
 [data-ambient="night"] :root {
-  --background: 240 35% 5%;
+  --background: transparent;
   --card: 240 30% 9%;
   --border: 240 20% 16%;
   --secondary: 240 20% 16%;
@@ -190,19 +201,23 @@
 }
 
 /* Coffee Shop */
+[data-ambient="coffee"] body {
+  background-image: url('https://images.unsplash.com/photo-1554118811-1e0d58224f24?q=80&w=2000&auto=format&fit=crop');
+  background-size: cover;
+  background-position: center;
+  background-attachment: fixed;
+}
 [data-ambient="coffee"] body::before {
   content: '';
   position: fixed;
   inset: 0;
   pointer-events: none;
-  z-index: 0;
-  background:
-    radial-gradient(ellipse at 40% 70%, rgba(160, 100, 50, 0.12) 0%, transparent 50%),
-    radial-gradient(ellipse at 80% 20%, rgba(200, 140, 60, 0.07) 0%, transparent 35%);
+  z-index: -1;
+  background: rgba(25, 15, 5, 0.82);
+  backdrop-filter: blur(6px);
 }
-
 [data-ambient="coffee"] :root {
-  --background: 30 35% 7%;
+  --background: transparent;
   --card: 30 28% 11%;
   --border: 30 20% 18%;
   --secondary: 30 20% 18%;
@@ -211,13 +226,40 @@
   --ring: 35 90% 65%;
 }
 
+/* Home */
+[data-ambient="home"] body {
+  background-image: url('https://images.unsplash.com/photo-1579758629938-03607ccdbaba?q=80&w=2000&auto=format&fit=crop');
+  background-size: cover;
+  background-position: center;
+  background-attachment: fixed;
+}
+[data-ambient="home"] body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  background: rgba(10, 20, 15, 0.85);
+  backdrop-filter: blur(10px);
+}
+[data-ambient="home"] :root {
+  --background: transparent;
+  --card: 150 25% 12%;
+  --border: 150 20% 20%;
+  --secondary: 150 20% 20%;
+  --muted: 150 20% 15%;
+  --primary: 140 70% 60%;
+  --ring: 140 70% 60%;
+}
+
 @layer base {
   * {
     @apply border-border;
   }
   
   body {
-    @apply bg-background text-foreground font-sans antialiased min-h-screen selection:bg-primary/30 selection:text-primary-foreground;
+    @apply text-foreground font-sans antialiased min-h-screen selection:bg-primary/30 selection:text-primary-foreground;
+    background-color: hsl(var(--background));
     background-image: 
       radial-gradient(circle at 15% 50%, rgba(120, 119, 198, 0.05), transparent 25%),
       radial-gradient(circle at 85% 30%, rgba(55, 178, 166, 0.05), transparent 25%);

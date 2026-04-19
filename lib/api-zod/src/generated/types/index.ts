@@ -32,5 +32,7 @@ export * from "./timerStatePhase";
 export * from "./timerUpdateRequest";
 export * from "./timerUpdateRequestAction";
 export * from "./timerUpdateRequestPhase";
+export * from "./updateMeetLink200";
+export * from "./updateMeetLinkBody";
 export * from "./updateProfileRequest";
 export * from "./user";

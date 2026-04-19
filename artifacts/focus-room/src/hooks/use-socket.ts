@@ -27,7 +27,7 @@ export function useRoomSocket(roomId: string) {
   const [timerState, setTimerState] = useState<TimerState | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [reactions, setReactions] = useState<EmojiReaction[]>([]);
-  const [meetLink, setMeetLink] = useState<string | null>(null);
+  const [meetLink, setMeetLink] = useState<string | undefined>(undefined);
 
   useEffect(() => {
     if (!token || !roomId) return;
@@ -73,7 +73,7 @@ export function useRoomSocket(roomId: string) {
     });
 
     socket.on("meet-link-updated", (data: { meetLink: string | null }) => {
-      setMeetLink(data.meetLink);
+      setMeetLink(data.meetLink || undefined);
     });
 
     return () => {

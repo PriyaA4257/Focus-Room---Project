@@ -21,6 +21,7 @@ export interface Room {
   breakDuration: number;
   hostId: string;
   hostUsername: string;
+  meetLink?: string | null;
   timerState?: TimerState;
   createdAt: Date;
 }

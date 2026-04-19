@@ -165,6 +165,7 @@ export const ListRoomsResponseItem = zod.object({
   breakDuration: zod.number().default(listRoomsResponseBreakDurationDefault),
   hostId: zod.string(),
   hostUsername: zod.string(),
+  meetLink: zod.string().nullish(),
   timerState: zod
     .object({
       phase: zod
@@ -266,6 +267,7 @@ export const GetRoomResponse = zod
     breakDuration: zod.number().default(getRoomResponseOneBreakDurationDefault),
     hostId: zod.string(),
     hostUsername: zod.string(),
+    meetLink: zod.string().nullish(),
     timerState: zod
       .object({
         phase: zod
@@ -350,6 +352,7 @@ export const JoinRoomResponse = zod
       .default(joinRoomResponseOneBreakDurationDefault),
     hostId: zod.string(),
     hostUsername: zod.string(),
+    meetLink: zod.string().nullish(),
     timerState: zod
       .object({
         phase: zod
@@ -412,6 +415,21 @@ export const UpdateTimerResponse = zod.object({
   timeRemaining: zod.number().describe("Seconds remaining"),
   startedAt: zod.date().nullish(),
   pomodoroCount: zod.number().default(updateTimerResponsePomodoroCountDefault),
+});
+
+/**
+ * @summary Update room Google Meet link (host only)
+ */
+export const UpdateMeetLinkParams = zod.object({
+  roomId: zod.coerce.string(),
+});
+
+export const UpdateMeetLinkBody = zod.object({
+  meetLink: zod.string().nullish(),
+});
+
+export const UpdateMeetLinkResponse = zod.object({
+  meetLink: zod.string().nullish(),
 });
 
 /**

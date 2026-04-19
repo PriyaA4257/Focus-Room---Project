@@ -1,18 +1,27 @@
 import React, { useEffect } from "react";
 import { Link, useLocation } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
-import { BrainCircuit, LayoutDashboard, Trophy, LogOut, Search, User, Moon, Sun } from "lucide-react";
+import { LayoutDashboard, Trophy, LogOut, Search, User, Moon, Sun } from "lucide-react";
 import { useAuthApi } from "@/hooks/use-auth-api";
-import { useThemeStore, initTheme } from "@/hooks/use-theme";
+import { useThemeStore, initTheme, getIconColor } from "@/hooks/use-theme";
 import { Button } from "./ui";
 import { cn } from "@/lib/utils";
 
 initTheme();
 
+export const AppIcon = ({ size = 24, className = "" }: { size?: number, className?: string }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
+    <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="2" opacity="0.3" />
+    <path d="M12 6V18M6 12H18" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+    <path d="M12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2ZM12 4V12H20" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" opacity="0.6" />
+    <circle cx="12" cy="12" r="3.5" fill="currentColor" />
+  </svg>
+);
+
 export function Layout({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, logout, user } = useAuthApi();
   const [location] = useLocation();
-  const { colorTheme, setColorTheme } = useThemeStore();
+  const { colorTheme, setColorTheme, ambientTheme } = useThemeStore();
 
   const lastRoom = localStorage.getItem("focus_last_room_id");
   const lastRoomName = localStorage.getItem("focus_last_room_name");
@@ -31,9 +40,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
       {/* Mobile Header */}
       <header className="md:hidden flex items-center justify-between p-4 border-b border-border/50 bg-card/50 backdrop-blur-md z-50 sticky top-0">
         <Link href="/rooms" className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-primary/20 flex items-center justify-center text-primary">
-            <BrainCircuit size={20} />
-          </div>
+        <div className="w-8 h-8 rounded-lg bg-primary/20 flex items-center justify-center" style={{ color: colorTheme === "light" && ambientTheme === "none" ? "var(--foreground)" : getIconColor(ambientTheme) }}>
+          <AppIcon size={20} />
+        </div>
           <span className="font-display font-bold text-lg text-white">FocusRoom</span>
         </Link>
         <div className="flex gap-1 items-center">
@@ -56,10 +65,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
       {/* Desktop Sidebar */}
       <aside className="hidden md:flex w-64 flex-col border-r border-border/50 bg-card/30 backdrop-blur-xl p-6 dim-in-focus transition-all duration-500">
         <Link href="/rooms" className="flex items-center gap-3 mb-10 hover:opacity-80 transition-opacity">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-primary to-accent flex items-center justify-center text-white shadow-lg shadow-primary/20">
-            <BrainCircuit size={24} />
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-primary/80 to-accent/80 flex items-center justify-center text-white shadow-lg shadow-primary/20" style={{ color: colorTheme === "light" && ambientTheme === "none" ? "var(--foreground)" : getIconColor(ambientTheme) }}>
+            <AppIcon size={24} />
           </div>
-          <span className="font-display font-bold text-2xl text-white tracking-tight">FocusRoom</span>
+          <span className="font-display font-bold text-2xl text-white tracking-tight" style={{ color: colorTheme === "light" && ambientTheme === "none" ? "var(--foreground)" : getIconColor(ambientTheme) }}>FocusRoom</span>
         </Link>
 
         <nav className="flex-1 space-y-1">

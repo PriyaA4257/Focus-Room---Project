@@ -38,6 +38,8 @@ import type {
   StudySession,
   TimerState,
   TimerUpdateRequest,
+  UpdateMeetLink200,
+  UpdateMeetLinkBody,
   UpdateProfileRequest,
   User,
 } from "./api.schemas";
@@ -1045,6 +1047,93 @@ export const useUpdateTimer = <
   TContext
 > => {
   return useMutation(getUpdateTimerMutationOptions(options));
+};
+
+/**
+ * @summary Update room Google Meet link (host only)
+ */
+export const getUpdateMeetLinkUrl = (roomId: string) => {
+  return `/api/rooms/${roomId}/meet-link`;
+};
+
+export const updateMeetLink = async (
+  roomId: string,
+  updateMeetLinkBody: UpdateMeetLinkBody,
+  options?: RequestInit,
+): Promise<UpdateMeetLink200> => {
+  return customFetch<UpdateMeetLink200>(getUpdateMeetLinkUrl(roomId), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateMeetLinkBody),
+  });
+};
+
+export const getUpdateMeetLinkMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateMeetLink>>,
+    TError,
+    { roomId: string; data: BodyType<UpdateMeetLinkBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateMeetLink>>,
+  TError,
+  { roomId: string; data: BodyType<UpdateMeetLinkBody> },
+  TContext
+> => {
+  const mutationKey = ["updateMeetLink"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateMeetLink>>,
+    { roomId: string; data: BodyType<UpdateMeetLinkBody> }
+  > = (props) => {
+    const { roomId, data } = props ?? {};
+
+    return updateMeetLink(roomId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateMeetLinkMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateMeetLink>>
+>;
+export type UpdateMeetLinkMutationBody = BodyType<UpdateMeetLinkBody>;
+export type UpdateMeetLinkMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Update room Google Meet link (host only)
+ */
+export const useUpdateMeetLink = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateMeetLink>>,
+    TError,
+    { roomId: string; data: BodyType<UpdateMeetLinkBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateMeetLink>>,
+  TError,
+  { roomId: string; data: BodyType<UpdateMeetLinkBody> },
+  TContext
+> => {
+  return useMutation(getUpdateMeetLinkMutationOptions(options));
 };
 
 /**

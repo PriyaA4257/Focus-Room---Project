@@ -197,7 +197,7 @@ async function getRoomDetail(roomId: string) {
 
 router.get("/:roomId", requireAuth, async (req: AuthRequest, res) => {
   try {
-    const detail = await getRoomDetail(req.params["roomId"]!);
+    const detail = await getRoomDetail(req.params["roomId"] as string);
     if (!detail) {
       res.status(404).json({ message: "Room not found" });
       return;
